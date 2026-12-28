@@ -1,5 +1,6 @@
 use serde::Serialize;
 use std::{
+    net::UdpSocket,
     path::{Path, PathBuf},
     process::{Child, Command},
     sync::Mutex,
@@ -42,6 +43,7 @@ fn start_host(app: AppHandle, process: State<'_, HostProcess>) -> Result<HostLau
     let executable = host_executable(&app)?;
     let code = generate_pair_code();
     let web_root = host_web_root(&app);
+    let address = local_host_address();
     let child = Command::new(&executable)
         .arg("--bind")
         .arg("0.0.0.0:24800")
@@ -55,7 +57,7 @@ fn start_host(app: AppHandle, process: State<'_, HostProcess>) -> Result<HostLau
     Ok(HostLaunch {
         started: true,
         executable: executable.display().to_string(),
-        address: "http://127.0.0.1:24800".into(),
+        address,
         code,
         message: "主机服务已启动，连接信息已经填入当前设备".into(),
     })
@@ -144,6 +146,21 @@ fn generate_pair_code() -> String {
         .map(|value| value.as_nanos())
         .unwrap_or_default();
     format!("{:06}", (ticks % 1_000_000) as u32)
+}
+
+fn local_host_address() -> String {
+    let fallback = "http://127.0.0.1:24800".to_owned();
+    let socket = UdpSocket::bind("0.0.0.0:0").ok();
+    let Some(socket) = socket else {
+        return fallback;
+    };
+    if socket.connect("8.8.8.8:80").is_err() {
+        return fallback;
+    }
+    socket
+        .local_addr()
+        .map(|address| format!("http://{}:24800", address.ip()))
+        .unwrap_or(fallback)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
