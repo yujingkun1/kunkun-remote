@@ -1,10 +1,10 @@
+use rand::Rng;
 use serde::Serialize;
 use std::{
     net::UdpSocket,
     path::{Path, PathBuf},
     process::{Child, Command},
     sync::Mutex,
-    time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Manager, State};
 
@@ -141,11 +141,8 @@ fn find_resource_dir(root: &Path, name: &str) -> Option<PathBuf> {
 }
 
 fn generate_pair_code() -> String {
-    let ticks = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|value| value.as_nanos())
-        .unwrap_or_default();
-    format!("{:06}", (ticks % 1_000_000) as u32)
+    let mut rng = rand::rng();
+    format!("{:06}", rng.random_range(0..=999_999))
 }
 
 fn local_host_address() -> String {
