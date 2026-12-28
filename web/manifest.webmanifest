@@ -1,0 +1,11 @@
+{
+  "name": "坤坤远程",
+  "short_name": "坤坤远程",
+  "description": "免费、自托管、低延迟远程桌面",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09111f",
+  "theme_color": "#09111f",
+  "lang": "zh-CN",
+  "icons": [{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
