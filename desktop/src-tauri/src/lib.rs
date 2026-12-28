@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Child, Command},
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
@@ -26,7 +26,10 @@ fn platform_info() -> String {
 
 #[tauri::command]
 fn start_host(app: AppHandle, process: State<'_, HostProcess>) -> Result<HostLaunch, String> {
-    let mut slot = process.0.lock().map_err(|_| "无法锁定主机进程".to_owned())?;
+    let mut slot = process
+        .0
+        .lock()
+        .map_err(|_| "无法锁定主机进程".to_owned())?;
     if slot.is_some() {
         return Ok(HostLaunch {
             started: false,
@@ -60,7 +63,10 @@ fn start_host(app: AppHandle, process: State<'_, HostProcess>) -> Result<HostLau
 
 #[tauri::command]
 fn stop_host(process: State<'_, HostProcess>) -> Result<(), String> {
-    let mut slot = process.0.lock().map_err(|_| "无法锁定主机进程".to_owned())?;
+    let mut slot = process
+        .0
+        .lock()
+        .map_err(|_| "无法锁定主机进程".to_owned())?;
     if let Some(mut child) = slot.take() {
         child.kill().map_err(|err| err.to_string())?;
     }
@@ -68,10 +74,16 @@ fn stop_host(process: State<'_, HostProcess>) -> Result<(), String> {
 }
 
 fn host_executable(app: &AppHandle) -> Result<PathBuf, String> {
-    let name = if cfg!(windows) { "kunkun-remote-host.exe" } else { "kunkun-remote-host" };
+    let name = if cfg!(windows) {
+        "kunkun-remote-host.exe"
+    } else {
+        "kunkun-remote-host"
+    };
     let mut candidates = Vec::new();
     if let Ok(resource_dir) = app.path().resource_dir() {
-        candidates.push(resource_dir.join(name));
+        if let Some(path) = find_resource_file(&resource_dir, name) {
+            candidates.push(path);
+        }
     }
     let source_target = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../host-agent/target");
     candidates.push(source_target.join("release").join(name));
@@ -85,12 +97,45 @@ fn host_executable(app: &AppHandle) -> Result<PathBuf, String> {
 
 fn host_web_root(app: &AppHandle) -> PathBuf {
     if let Ok(resource_dir) = app.path().resource_dir() {
-        let bundled = resource_dir.join("web");
-        if bundled.is_dir() {
+        if let Some(bundled) = find_resource_dir(&resource_dir, "web") {
             return bundled;
         }
     }
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../web")
+}
+
+fn find_resource_file(root: &Path, name: &str) -> Option<PathBuf> {
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        let entries = std::fs::read_dir(directory).ok()?;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() && path.file_name().and_then(|value| value.to_str()) == Some(name) {
+                return Some(path);
+            }
+            if path.is_dir() {
+                pending.push(path);
+            }
+        }
+    }
+    None
+}
+
+fn find_resource_dir(root: &Path, name: &str) -> Option<PathBuf> {
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        let entries = std::fs::read_dir(&directory).ok()?;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() && path.file_name().and_then(|value| value.to_str()) == Some(name) {
+                return Some(path);
+            }
+            if path.is_dir() {
+                pending.push(path);
+            }
+        }
+    }
+    None
 }
 
 fn generate_pair_code() -> String {
@@ -105,7 +150,11 @@ fn generate_pair_code() -> String {
 pub fn run() {
     tauri::Builder::default()
         .manage(HostProcess::default())
-        .invoke_handler(tauri::generate_handler![platform_info, start_host, stop_host])
+        .invoke_handler(tauri::generate_handler![
+            platform_info,
+            start_host,
+            stop_host
+        ])
         .run(tauri::generate_context!())
         .expect("坤坤远程启动失败");
 }
