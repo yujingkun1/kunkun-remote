@@ -14,7 +14,9 @@
     "tauri:android:build": "tauri android build",
     "tauri:ios:init": "tauri ios init",
     "tauri:ios:dev": "tauri ios dev",
-    "tauri:ios:build": "tauri ios build"
+    "tauri:ios:build": "tauri ios build",
+    "tauri:android:build:arm64": "tauri android build --ci --target aarch64 --apk --aab --split-per-abi",
+    "tauri:ios:build:unsigned": "tauri ios build --ci --no-sign --target aarch64"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.5.0",

@@ -26,7 +26,7 @@ npm run tauri:build
 
 ```bash
 npm run tauri:android:init
-npm run tauri:android:build
+npm run tauri:android:build:arm64
 ```
 
 Android 应用作为控制器连接桌面主机。不要在移动端尝试运行屏幕采集主机。
@@ -37,10 +37,20 @@ Android 应用作为控制器连接桌面主机。不要在移动端尝试运行
 
 ```bash
 npm run tauri:ios:init
-npm run tauri:ios:build
+npm run tauri:ios:build:unsigned
 ```
 
 同一个 iOS 工程可以在 Xcode 中选择 iPhone 或 iPad 目标。真机安装需要 Apple 开发者签名。
+
+## GitHub Actions
+
+`.github/workflows/native-build.yml` 已经配置了三个原生构建任务。
+
+- Windows runner 生成 NSIS 和 MSI
+- Ubuntu runner 生成 Android arm64 APK 和 AAB
+- macOS runner 生成无签名 iOS/iPadOS device 和 simulator 构建结果
+
+GitHub Actions 的 iOS 结果是无签名产物，不能直接安装到普通 iPhone 或 iPad。安装真机版本前需要在 Xcode 中选择自己的 Team 并完成签名。Android APK 可以直接用于测试，AAB 用于后续 Google Play 发布。
 
 ## 当前传输实现
 

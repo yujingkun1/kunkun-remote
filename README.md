@@ -64,9 +64,17 @@ npm run tauri:ios:dev
 npm run tauri:build
 npm run tauri:android:build
 npm run tauri:ios:build
+
+# arm64 Android 安装包
+npm run tauri:android:build:arm64
+
+# 无签名 iOS / iPadOS 归档
+npm run tauri:ios:build:unsigned
 ```
 
 `tauri:build` 会先构建 `host-agent`，再把主机程序和 `web` 资源一起放入桌面安装包。移动端使用控制器模式，主机服务需要运行在一台桌面电脑上。
+
+推送到 GitHub 的 `main` 分支会自动触发 `.github/workflows/native-build.yml`。该工作流在 Windows runner 生成 NSIS/MSI，在 Android runner 生成 arm64 APK/AAB，在 macOS runner 生成无签名 iOS/iPadOS 归档。构建结果会保存在 GitHub Actions Artifacts 中。
 
 ## 性能参数
 
@@ -85,6 +93,7 @@ KUNKUN_FPS=30 KUNKUN_JPEG_QUALITY=88 cargo run --release -- --bind 0.0.0.0:24800
 - iOS、iPadOS 和 Android 系统不会执行屏幕采集与键鼠注入，移动端定位是远程控制器。
 - 当前传输是局域网 WebSocket JPEG 帧，默认 20 FPS、质量 82，并通过丢弃旧帧控制延迟。它适合个人局域网使用，尚未包含公网中继、端到端加密、硬件 H.264/AV1 编码和多显示器切换。
 - App Store、Google Play、Windows 和 macOS 的签名发布需要各平台开发者证书与 SDK。源码已经准备好对应的 Tauri 工程，但本仓库不包含任何账号证书或签名文件。
+- 移动端配置文件会关闭桌面主机资源打包，只构建控制器，避免把 macOS 或 Windows 主机二进制错误地放进 Android/iOS 安装包。
 
 ## 工程结构
 
