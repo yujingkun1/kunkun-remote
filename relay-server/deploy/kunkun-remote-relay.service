@@ -1,0 +1,17 @@
+[Unit]
+Description=KunKun Remote public WebSocket relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/kunkun-remote
+EnvironmentFile=/etc/kunkun-remote-relay.env
+ExecStart=/opt/kunkun-remote/kunkun-remote-relay --bind 0.0.0.0:24801 --token ${KUNKUN_RELAY_TOKEN} --web-root /opt/kunkun-remote/web
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -10,6 +10,7 @@
 - 一次性 6 位配对码，配对码在主机本地显示
 - PWA 响应式界面，可安装到 iOS、iPadOS、Android、macOS 和 Windows
 - Tauri 2 打包壳，桌面端可直接启动主机服务并自动填入本机连接信息，移动端作为控制器
+- 统一的 KunKun Remote 应用图标，覆盖 PWA、Windows、macOS、Android 和 iOS/iPadOS
 - 深色高对比界面，适合手机、平板和桌面窗口
 
 ## 快速运行
@@ -75,6 +76,12 @@ npm run tauri:ios:build:unsigned
 `tauri:build` 会先构建 `host-agent`，再把主机程序和 `web` 资源一起放入桌面安装包。移动端使用控制器模式，主机服务需要运行在一台桌面电脑上。
 
 推送到 GitHub 的 `main` 分支会自动触发 `.github/workflows/native-build.yml`。该工作流在 Windows runner 生成 NSIS/MSI，在 Android runner 生成 arm64 APK/AAB，在 macOS runner 生成无签名 iOS/iPadOS 归档。构建结果会保存在 GitHub Actions Artifacts 中。
+
+### 公网连接
+
+仓库新增 `relay-server`，用于把被控电脑主动发起的 WebSocket 连接转发到控制端。这样主机不需要公网入站端口，适合部署在自己的 VPS 上。详细步骤见 [`relay-server/README.md`](relay-server/README.md)。公网使用时建议配置长随机令牌，并通过 HTTPS/WSS 反向代理提供服务。
+
+桌面端设置页已经提供公网中继配置。填入 VPS 地址、会话名和令牌后，点击“启动本机主机”，应用会自动启动本机 Host Agent，并把公网控制地址填入连接表单。中继地址可以填写 `http://你的VPS:24801`，如果前面配置了 Caddy，则填写 `https://你的域名`。
 
 ## 性能参数
 

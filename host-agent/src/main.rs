@@ -19,6 +19,7 @@ use tokio::{
     sync::{broadcast, Mutex},
     time::{interval, MissedTickBehavior},
 };
+use tokio_tungstenite::{connect_async, tungstenite::Message as RelayMessage};
 use tower_http::{
     cors::CorsLayer,
     services::{ServeDir, ServeFile},
@@ -135,6 +136,9 @@ async fn main() -> anyhow::Result<()> {
     info!("静态资源 {}", static_root.display());
 
     tokio::spawn(capture_loop(state.clone()));
+    if let Some(relay_url) = args.relay {
+        tokio::spawn(relay_loop(relay_url, state.clone()));
+    }
     axum::serve(listener, router).await?;
     Ok(())
 }
@@ -143,6 +147,7 @@ struct Args {
     bind: SocketAddr,
     code: Option<String>,
     web_root: Option<PathBuf>,
+    relay: Option<String>,
 }
 
 impl Args {
@@ -150,6 +155,7 @@ impl Args {
         let mut bind = SocketAddr::from(([0, 0, 0, 0], DEFAULT_PORT));
         let mut code = None;
         let mut web_root = None;
+        let mut relay = None;
         let mut args = std::env::args().skip(1);
         while let Some(arg) = args.next() {
             match arg.as_str() {
@@ -160,8 +166,9 @@ impl Args {
                 }
                 "--code" => code = args.next(),
                 "--web-root" => web_root = args.next().map(PathBuf::from),
+                "--relay" => relay = args.next(),
                 "--help" | "-h" => {
-                    println!("kunkun-remote-host [--bind 0.0.0.0:24800] [--code 123456] [--web-root ./web]");
+                    println!("kunkun-remote-host [--bind 0.0.0.0:24800] [--code 123456] [--web-root ./web] [--relay ws://relay/relay-host/session?token=secret]");
                     std::process::exit(0);
                 }
                 _ => warn!("忽略未知参数 {}", arg),
@@ -171,6 +178,76 @@ impl Args {
             bind,
             code,
             web_root,
+            relay,
+        }
+    }
+}
+
+async fn relay_loop(relay_url: String, state: AppState) {
+    let mut url = match url::Url::parse(&relay_url) {
+        Ok(url) => url,
+        Err(err) => {
+            warn!("公网中继地址无效 {}: {}", relay_url, err);
+            return;
+        }
+    };
+    url.query_pairs_mut().append_pair("code", &state.code);
+    let target = url.to_string();
+    loop {
+        info!("正在连接公网中继 {}", target);
+        match connect_async(&target).await {
+            Ok((socket, _)) => {
+                info!("公网中继已连接");
+                relay_client_session(socket, state.clone()).await;
+                warn!("公网中继连接已断开，3 秒后重连");
+            }
+            Err(err) => warn!("公网中继连接失败 {}，3 秒后重试", err),
+        }
+        tokio::time::sleep(Duration::from_secs(3)).await;
+    }
+}
+
+async fn relay_client_session<S>(socket: tokio_tungstenite::WebSocketStream<S>, state: AppState)
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    let mut rx = state.tx.subscribe();
+    let (mut sender, mut receiver) = socket.split();
+    let hello = serde_json::json!({
+        "kind": "hello",
+        "name": hostname::get().ok().and_then(|v| v.into_string().ok()).unwrap_or_else(|| "此电脑".to_owned()),
+        "fps": state.config.fps,
+        "quality": state.config.jpeg_quality,
+    });
+    if sender
+        .send(RelayMessage::Text(hello.to_string().into()))
+        .await
+        .is_err()
+    {
+        return;
+    }
+    loop {
+        tokio::select! {
+            frame = rx.recv() => match frame {
+                Ok(bytes) => {
+                    if sender.send(RelayMessage::Binary(bytes.into())).await.is_err() { break; }
+                    let mut stats = state.stats.lock().await;
+                    stats.sent_frames += 1;
+                }
+                Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(_) => break,
+            },
+            incoming = receiver.next() => match incoming {
+                Some(Ok(RelayMessage::Text(text))) => {
+                    if let Err(err) = handle_input(&text).await { warn!("公网输入事件失败 {}", err); }
+                }
+                Some(Ok(RelayMessage::Ping(value))) => {
+                    if sender.send(RelayMessage::Pong(value)).await.is_err() { break; }
+                }
+                Some(Ok(RelayMessage::Close(_))) | None => break,
+                Some(Ok(_)) => {}
+                Some(Err(err)) => { warn!("公网中继 WebSocket 错误 {}", err); break; }
+            }
         }
     }
 }

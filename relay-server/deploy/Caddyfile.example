@@ -1,0 +1,5 @@
+# Replace relay.example.com with your own domain.
+# Caddy provisions HTTPS automatically, so clients can use wss://.
+relay.example.com {
+    reverse_proxy 127.0.0.1:24801
+}

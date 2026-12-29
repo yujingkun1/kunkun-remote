@@ -1,7 +1,7 @@
 const app = document.querySelector('#app');
 
 const storageKey = 'kunkun.remote.settings';
-const defaults = { host: '', code: '', nickname: '我的设备' };
+const defaults = { host: '', code: '', nickname: '我的设备', relay: '', relaySession: '', relayToken: '' };
 const stored = (() => {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(storageKey) || '{}') }; }
   catch { return { ...defaults }; }
@@ -13,6 +13,9 @@ const state = {
   host: stored.host,
   code: stored.code,
   nickname: stored.nickname,
+  relay: stored.relay,
+  relaySession: stored.relaySession,
+  relayToken: stored.relayToken,
   socket: null,
   lastFrame: null,
   connectedAt: null,
@@ -44,7 +47,7 @@ const icons = {
 };
 
 function saveSettings() {
-  localStorage.setItem(storageKey, JSON.stringify({ host: state.host, code: state.code, nickname: state.nickname }));
+  localStorage.setItem(storageKey, JSON.stringify({ host: state.host, code: state.code, nickname: state.nickname, relay: state.relay, relaySession: state.relaySession, relayToken: state.relayToken }));
 }
 function showToast(message, tone = 'info') {
   state.toast = { message, tone };
@@ -63,8 +66,8 @@ function wsUrl() {
   if (!host) return '';
   const parsed = new URL(host);
   parsed.protocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
-  parsed.pathname = '/ws';
-  parsed.search = `?code=${encodeURIComponent(state.code.trim())}`;
+  if (!parsed.pathname || parsed.pathname === '/') parsed.pathname = '/ws';
+  parsed.searchParams.set('code', state.code.trim());
   return parsed.toString();
 }
 function displayHost() {
@@ -126,7 +129,7 @@ function devicesView() {
 }
 
 function settingsView() {
-  return `<div class="page-title"><p class="eyebrow">PREFERENCES</p><h1>设置</h1><p>调整设备名称与连接体验。</p></div><div class="settings-panel"><div class="settings-row"><div class="settings-leading">${icons.phone}<div><strong>设备名称</strong><span>连接时显示给对方</span></div></div><input class="settings-input" id="nickname-input" value="${escapeHtml(state.nickname)}" maxlength="24"/></div><div class="settings-row"><div class="settings-leading">${icons.bolt}<div><strong>画质偏好</strong><span>影响流畅度与带宽占用</span></div></div><select class="settings-select" id="quality-select"><option value="speed" ${state.quality === 'speed' ? 'selected' : ''}>流畅优先</option><option value="balanced" ${state.quality === 'balanced' ? 'selected' : ''}>均衡</option><option value="quality" ${state.quality === 'quality' ? 'selected' : ''}>画质优先</option></select></div><div class="settings-row"><div class="settings-leading">${icons.shield}<div><strong>隐私提示</strong><span>连接建立前显示确认条</span></div></div><label class="switch"><input type="checkbox" checked id="privacy-toggle"/><span></span></label></div></div><div class="about-card"><div class="about-logo">${icons.logo}</div><div><strong>坤坤远程 0.1</strong><span>自托管 · 开源 · 无订阅</span></div><a href="https://github.com/yujingkun1/kunkun-remote" target="_blank" rel="noreferrer">项目说明 ${icons.arrow}</a></div>`;
+  return `<div class="page-title"><p class="eyebrow">PREFERENCES</p><h1>设置</h1><p>调整设备名称与连接体验。</p></div><div class="settings-panel"><div class="settings-row"><div class="settings-leading">${icons.phone}<div><strong>设备名称</strong><span>连接时显示给对方</span></div></div><input class="settings-input" id="nickname-input" value="${escapeHtml(state.nickname)}" maxlength="24"/></div><div class="settings-row"><div class="settings-leading">${icons.bolt}<div><strong>画质偏好</strong><span>影响流畅度与带宽占用</span></div></div><select class="settings-select" id="quality-select"><option value="speed" ${state.quality === 'speed' ? 'selected' : ''}>流畅优先</option><option value="balanced" ${state.quality === 'balanced' ? 'selected' : ''}>均衡</option><option value="quality" ${state.quality === 'quality' ? 'selected' : ''}>画质优先</option></select></div><div class="settings-row"><div class="settings-leading">${icons.shield}<div><strong>隐私提示</strong><span>连接建立前显示确认条</span></div></div><label class="switch"><input type="checkbox" checked id="privacy-toggle"/><span></span></label></div><div class="settings-row relay-settings"><div class="settings-leading">${icons.wifi}<div><strong>公网中继</strong><span>桌面端启动时主动连接你的 VPS</span></div></div><div class="settings-fields"><input class="settings-input" id="relay-input" value="${escapeHtml(state.relay)}" placeholder="http://你的VPS:24801"/><input class="settings-input" id="relay-session-input" value="${escapeHtml(state.relaySession)}" placeholder="会话名，例如 home-mac"/><input class="settings-input" id="relay-token-input" value="${escapeHtml(state.relayToken)}" placeholder="中继令牌（可选）" type="password"/></div></div></div><div class="about-card"><div class="about-logo">${icons.logo}</div><div><strong>坤坤远程 0.1</strong><span>自托管 · 开源 · 无订阅</span></div><a href="https://github.com/yujingkun1/kunkun-remote" target="_blank" rel="noreferrer">项目说明 ${icons.arrow}</a></div>`;
 }
 
 function bindShellEvents() {
@@ -149,6 +152,12 @@ function bindShellEvents() {
   document.querySelectorAll('[data-code-index]').forEach(input => input.addEventListener('keydown', e => { if (e.key === 'Backspace' && !e.target.value && Number(e.target.dataset.codeIndex) > 0) document.querySelector(`[data-code-index="${Number(e.target.dataset.codeIndex) - 1}"]`)?.focus(); }));
   const nickname = document.querySelector('#nickname-input');
   nickname?.addEventListener('input', e => { state.nickname = e.target.value; saveSettings(); });
+  const relay = document.querySelector('#relay-input');
+  relay?.addEventListener('input', e => { state.relay = e.target.value; saveSettings(); });
+  const relaySession = document.querySelector('#relay-session-input');
+  relaySession?.addEventListener('input', e => { state.relaySession = e.target.value; saveSettings(); });
+  const relayToken = document.querySelector('#relay-token-input');
+  relayToken?.addEventListener('input', e => { state.relayToken = e.target.value; saveSettings(); });
   document.querySelector('#quality-select')?.addEventListener('change', e => { state.quality = e.target.value; showToast('画质偏好已保存'); });
 }
 
@@ -159,7 +168,11 @@ async function startLocalHost() {
     return;
   }
   try {
-    const result = await invoke('start_host');
+    const result = await invoke('start_host', {
+      relay_url: state.relay || null,
+      relay_session: state.relaySession || null,
+      relay_token: state.relayToken || null,
+    });
     if (result?.address) state.host = result.address;
     if (result?.code) state.code = result.code;
     if (result?.address || result?.code) {

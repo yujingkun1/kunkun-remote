@@ -31,3 +31,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo check --locked
         working-directory: host-agent
+
+  relay-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo check
+        working-directory: relay-server
