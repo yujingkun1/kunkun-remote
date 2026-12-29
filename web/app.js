@@ -68,6 +68,9 @@ function wsUrl() {
   parsed.protocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
   if (!parsed.pathname || parsed.pathname === '/') parsed.pathname = '/ws';
   parsed.searchParams.set('code', state.code.trim());
+  if (parsed.pathname.startsWith('/relay/') && state.relayToken.trim()) {
+    parsed.searchParams.set('token', state.relayToken.trim());
+  }
   return parsed.toString();
 }
 function displayHost() {

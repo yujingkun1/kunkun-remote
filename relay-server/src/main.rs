@@ -137,15 +137,22 @@ async fn host_session(socket: WebSocket, session: String, code: String, state: A
 }
 
 async fn client_session(socket: WebSocket, session: String, code: String, state: AppState) {
-    let slot = state.sessions.lock().await.remove(&session);
-    let Some(slot) = slot else {
-        send_error(socket, "主机不在线").await;
-        return;
+    let slot = {
+        let mut sessions = state.sessions.lock().await;
+        let Some(existing) = sessions.get(&session) else {
+            drop(sessions);
+            send_error(socket, "主机不在线").await;
+            return;
+        };
+        if existing.code != code {
+            drop(sessions);
+            send_error(socket, "配对码错误").await;
+            return;
+        }
+        sessions
+            .remove(&session)
+            .expect("session exists after validation")
     };
-    if slot.code != code {
-        send_error(socket, "配对码错误").await;
-        return;
-    }
     if slot.client.send(socket).is_err() {
         warn!("公网会话 {} 无法交付控制端", session);
     } else {
