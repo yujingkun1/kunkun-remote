@@ -34,14 +34,14 @@ struct HostSlot {
 
 #[derive(Debug, Deserialize)]
 struct HostQuery {
-    session: String,
+    session: Option<String>,
     code: String,
     token: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 struct ClientQuery {
-    session: String,
+    session: Option<String>,
     code: String,
     token: Option<String>,
 }
@@ -88,10 +88,14 @@ async fn host_upgrade(
     Query(query): Query<HostQuery>,
     State(state): State<AppState>,
 ) -> Response {
-    if path_session != query.session || !valid_token(&state, query.token.as_deref()) {
+    let session = query
+        .session
+        .clone()
+        .unwrap_or_else(|| path_session.clone());
+    if session != path_session || !valid_token(&state, query.token.as_deref()) {
         return (StatusCode::UNAUTHORIZED, "中继认证失败").into_response();
     }
-    ws.on_upgrade(move |socket| host_session(socket, query.session, query.code, state))
+    ws.on_upgrade(move |socket| host_session(socket, session, query.code, state))
 }
 
 async fn client_upgrade(
@@ -100,10 +104,14 @@ async fn client_upgrade(
     Query(query): Query<ClientQuery>,
     State(state): State<AppState>,
 ) -> Response {
-    if path_session != query.session || !valid_token(&state, query.token.as_deref()) {
+    let session = query
+        .session
+        .clone()
+        .unwrap_or_else(|| path_session.clone());
+    if session != path_session || !valid_token(&state, query.token.as_deref()) {
         return (StatusCode::UNAUTHORIZED, "中继认证失败").into_response();
     }
-    ws.on_upgrade(move |socket| client_session(socket, query.session, query.code, state))
+    ws.on_upgrade(move |socket| client_session(socket, session, query.code, state))
 }
 
 fn valid_token(state: &AppState, provided: Option<&str>) -> bool {
