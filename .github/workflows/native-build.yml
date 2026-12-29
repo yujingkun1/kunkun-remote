@@ -105,11 +105,13 @@ jobs:
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
       - run: npm ci
-      - run: npx --yes @tauri-apps/cli@2.13.1 ios init --ci --skip-targets-install
+      - name: Use matching modern Tauri CLI for iOS
+        run: npm install --no-save --ignore-scripts @tauri-apps/cli@2.13.1
+      - run: npm run tauri:ios:init -- --ci --skip-targets-install
       - name: Build unsigned iOS device archive
-        run: npx --yes @tauri-apps/cli@2.13.1 ios build --ci --no-sign --target aarch64
+        run: npm run tauri:ios:build -- --ci --no-sign --target aarch64
         continue-on-error: true
-      - run: npx --yes @tauri-apps/cli@2.13.1 ios build --ci --no-sign --target aarch64-sim
+      - run: npm run tauri:ios:build -- --ci --no-sign --target aarch64-sim
       - uses: actions/upload-artifact@v4
         with:
           name: kunkun-remote-ios-ipados-unsigned
