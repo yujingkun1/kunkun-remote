@@ -27,7 +27,7 @@ jobs:
       - name: Install Linux capture and input dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxdo-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libx11-dev libxrandr-dev libwayland-dev
+          sudo apt-get install -y libxdo-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libx11-dev libxrandr-dev libwayland-dev libpipewire-0.3-dev libspa-0.2-dev
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo check --locked
         working-directory: host-agent

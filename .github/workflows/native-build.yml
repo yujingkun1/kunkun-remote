@@ -84,7 +84,7 @@ jobs:
 
   ios:
     name: iOS and iPadOS unsigned archive
-    runs-on: macos-15
+    runs-on: macos-13
     defaults:
       run:
         working-directory: desktop

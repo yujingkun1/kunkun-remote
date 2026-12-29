@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "tauri": "tauri",
     "dev:web": "vite --host 0.0.0.0",
     "build:web": "vite build",
     "build:host": "cargo build --release --manifest-path ../host-agent/Cargo.toml",
