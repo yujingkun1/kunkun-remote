@@ -5,7 +5,7 @@ on:
 
 jobs:
   macos:
-    name: macOS arm64 app and DMG
+    name: macOS x64 app and DMG
     runs-on: macos-15-intel
     defaults:
       run:
@@ -19,12 +19,16 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
-      - run: npm run tauri:build
+      - name: Build app bundle without the flaky default DMG script
+        run: npm run tauri:build -- --bundles app
+      - name: Create DMG
+        run: |
+          mkdir -p ../macos-artifacts
+          cp -R "src-tauri/target/release/bundle/macos/KunKun Remote.app" ../macos-artifacts/
+          hdiutil create -volname "KunKun Remote" -srcfolder "src-tauri/target/release/bundle/macos/KunKun Remote.app" -ov -format UDZO "../macos-artifacts/KunKun-Remote-macos-x64.dmg"
+          ditto -c -k --sequesterRsrc --keepParent "src-tauri/target/release/bundle/macos/KunKun Remote.app" "../macos-artifacts/KunKun-Remote-macos-x64.app.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: kunkun-remote-macos-arm64
-          path: |
-            desktop/src-tauri/target/release/bundle/dmg/*.dmg
-            desktop/src-tauri/target/release/bundle/macos/*.app.tar.gz
-            desktop/src-tauri/target/release/bundle/macos/*.app
+          name: kunkun-remote-macos-x64
+          path: macos-artifacts/*
           if-no-files-found: error
