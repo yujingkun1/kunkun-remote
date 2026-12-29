@@ -32,6 +32,9 @@
       "icons/icon.icns",
       "icons/icon.png"
     ],
-    "resources": ["../../host-agent/target/release/kunkun-remote-host*", "../../web"]
+    "resources": ["../../host-agent/target/release/kunkun-remote-host*", "../../web"],
+    "iOS": {
+      "minimumSystemVersion": "13.0"
+    }
   }
 }
