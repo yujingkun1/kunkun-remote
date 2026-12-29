@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "坤坤远程",
+  "productName": "KunKun Remote",
   "version": "0.1.0",
   "identifier": "cn.kunkun.remote",
   "build": {
