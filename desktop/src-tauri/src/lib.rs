@@ -49,7 +49,11 @@ fn start_host(
     let executable = host_executable(&app)?;
     let code = generate_pair_code();
     let web_root = host_web_root(&app);
-    let relay = build_relay_host_url(relay_url.as_deref(), relay_session.as_deref(), relay_token.as_deref())?;
+    let relay = build_relay_host_url(
+        relay_url.as_deref(),
+        relay_session.as_deref(),
+        relay_token.as_deref(),
+    )?;
     let address = relay
         .as_ref()
         .and_then(|value| relay_client_address(value, relay_session.as_deref()))
@@ -65,7 +69,8 @@ fn start_host(
     if let Some(relay) = &relay {
         command.arg("--relay").arg(relay);
     }
-    let child = command.spawn()
+    let child = command
+        .spawn()
         .map_err(|err| format!("无法启动主机服务 {}: {}", executable.display(), err))?;
     *slot = Some(child);
     Ok(HostLaunch {
@@ -174,20 +179,37 @@ fn local_host_address() -> String {
         .unwrap_or(fallback)
 }
 
-fn build_relay_host_url(base: Option<&str>, session: Option<&str>, token: Option<&str>) -> Result<Option<String>, String> {
-    let (Some(base), Some(session)) = (base.filter(|value| !value.trim().is_empty()), session.filter(|value| !value.trim().is_empty())) else {
+fn build_relay_host_url(
+    base: Option<&str>,
+    session: Option<&str>,
+    token: Option<&str>,
+) -> Result<Option<String>, String> {
+    let (Some(base), Some(session)) = (
+        base.filter(|value| !value.trim().is_empty()),
+        session.filter(|value| !value.trim().is_empty()),
+    ) else {
         return Ok(None);
     };
-    let mut url = url::Url::parse(base.trim()).map_err(|err| format!("公网中继地址无效: {}", err))?;
+    let mut url =
+        url::Url::parse(base.trim()).map_err(|err| format!("公网中继地址无效: {}", err))?;
     let scheme = match url.scheme() {
         "http" => "ws".to_owned(),
         "https" => "wss".to_owned(),
         "ws" | "wss" => url.scheme().to_owned(),
         _ => return Err("公网中继地址必须使用 http、https、ws 或 wss".into()),
     };
-    url.set_scheme(&scheme).map_err(|_| "无法设置公网中继协议".to_owned())?;
-    url.set_path(&format!("/relay-host/{}", session.trim()));
-    url.query_pairs_mut().clear().append_pair("session", session.trim());
+    url.set_scheme(&scheme)
+        .map_err(|_| "无法设置公网中继协议".to_owned())?;
+    let prefix = url.path().trim_end_matches('/').to_owned();
+    let relay_path = if prefix.is_empty() {
+        format!("/relay-host/{}", session.trim())
+    } else {
+        format!("{}/relay-host/{}", prefix, session.trim())
+    };
+    url.set_path(&relay_path);
+    url.query_pairs_mut()
+        .clear()
+        .append_pair("session", session.trim());
     if let Some(token) = token.filter(|value| !value.trim().is_empty()) {
         url.query_pairs_mut().append_pair("token", token.trim());
     }
@@ -196,9 +218,30 @@ fn build_relay_host_url(base: Option<&str>, session: Option<&str>, token: Option
 
 fn relay_client_address(relay_host_url: &str, session: Option<&str>) -> Option<String> {
     let session = session?.trim();
-    let url = url::Url::parse(relay_host_url).ok()?;
-    let scheme = match url.scheme() { "ws" => "http", "wss" => "https", _ => return None };
-    Some(format!("{}://{}:{}/relay/{}", scheme, url.host_str()?, url.port_or_known_default()?, session))
+    let mut url = url::Url::parse(relay_host_url).ok()?;
+    let scheme = match url.scheme() {
+        "ws" => "http",
+        "wss" => "https",
+        _ => return None,
+    };
+    url.set_scheme(scheme).ok()?;
+    let suffix = format!("/relay-host/{}", session);
+    let prefix = url.path().strip_suffix(&suffix).unwrap_or("");
+    let client_path = if prefix.is_empty() {
+        format!("/relay/{}", session)
+    } else {
+        format!("{}/relay/{}", prefix, session)
+    };
+    let token = url
+        .query_pairs()
+        .find(|(key, _)| key == "token")
+        .map(|(_, value)| value.into_owned());
+    url.set_path(&client_path);
+    url.set_query(None);
+    if let Some(token) = token {
+        url.query_pairs_mut().append_pair("token", &token);
+    }
+    Some(url.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
