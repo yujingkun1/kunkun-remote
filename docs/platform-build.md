@@ -54,4 +54,4 @@ GitHub Actions 的 iOS 结果是无签名产物，不能直接安装到普通 iP
 
 ## 当前传输实现
 
-主机以 WebSocket 推送 JPEG 帧，控制端回传 JSON 输入事件。默认 20 FPS、JPEG 质量 82，并且只保留最新帧来降低排队延迟。公网使用请先接入 WireGuard、Tailscale 或自建反向代理，配对码不承担公网身份认证职责。
+主机以 WebSocket 推送 JPEG 帧，控制端回传 JSON 输入事件。默认 20 FPS、JPEG 质量 82，并且只保留最新帧来降低排队延迟。公网使用可以部署仓库内的 `relay-server`，主机主动连出后由 relay 转发，配对码不承担公网身份认证职责。正式环境请使用 HTTPS/WSS 和长随机令牌。

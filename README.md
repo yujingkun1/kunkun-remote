@@ -98,7 +98,7 @@ KUNKUN_FPS=30 KUNKUN_JPEG_QUALITY=88 cargo run --release -- --bind 0.0.0.0:24800
 - macOS 和 Windows 可以运行主机服务，也可以运行 Tauri 桌面控制端。
 - iPhone、iPad 和 Android 直接安装 PWA，或者使用 Tauri 移动控制端连接桌面主机。
 - iOS、iPadOS 和 Android 系统不会执行屏幕采集与键鼠注入，移动端定位是远程控制器。
-- 当前传输是局域网 WebSocket JPEG 帧，默认 20 FPS、质量 82，并通过丢弃旧帧控制延迟。它适合个人局域网使用，尚未包含公网中继、端到端加密、硬件 H.264/AV1 编码和多显示器切换。
+- 默认传输是局域网 WebSocket JPEG 帧，主机也可以主动连接自托管 relay 走公网。默认 20 FPS、质量 82，并通过丢弃旧帧控制延迟。当前尚未包含端到端加密、硬件 H.264/AV1 编码和多显示器切换。
 - App Store、Google Play、Windows 和 macOS 的签名发布需要各平台开发者证书与 SDK。源码已经准备好对应的 Tauri 工程，但本仓库不包含任何账号证书或签名文件。
 - 移动端配置文件会关闭桌面主机资源打包，只构建控制器，避免把 macOS 或 Windows 主机二进制错误地放进 Android/iOS 安装包。
 
