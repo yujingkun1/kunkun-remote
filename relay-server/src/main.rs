@@ -170,11 +170,11 @@ async fn proxy(host: WebSocket, client: WebSocket) {
     loop {
         tokio::select! {
             message = host_rx.next() => match message {
-                Some(Ok(message)) if client_tx.send(message).await.is_ok() => {},
+                Some(Ok(message)) => if client_tx.send(message).await.is_err() { break },
                 _ => break,
             },
             message = client_rx.next() => match message {
-                Some(Ok(message)) if host_tx.send(message).await.is_ok() => {},
+                Some(Ok(message)) => if host_tx.send(message).await.is_err() { break },
                 _ => break,
             },
         }
