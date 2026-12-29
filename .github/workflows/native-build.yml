@@ -111,8 +111,11 @@ jobs:
       - name: Build unsigned iOS device archive
         run: npm run tauri:ios:build -- --ci --no-sign --target aarch64
         continue-on-error: true
-      - run: npm run tauri:ios:build -- --ci --no-sign --target aarch64-sim
+      - name: Build unsigned iOS Simulator archive
+        run: npm run tauri:ios:build -- --ci --no-sign --target x86_64
+        continue-on-error: true
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: kunkun-remote-ios-ipados-unsigned
           path: |
