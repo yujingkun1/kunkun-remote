@@ -1,0 +1,25 @@
+name: Relay server binary
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  relay-linux-x64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build relay server
+        run: cargo build --release --locked
+        working-directory: relay-server
+      - name: Upload relay binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: kunkun-remote-relay-linux-x64
+          path: relay-server/target/release/kunkun-remote-relay
+          if-no-files-found: error
